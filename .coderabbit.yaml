@@ -1,0 +1,93 @@
+# Revisión automática de CodeRabbit (https://docs.coderabbit.ai/reference/configuration).
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: es-ES
+tone_instructions: "Directo y técnico, en español neutro. Explica el porqué y propone el cambio concreto."
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  in_progress_fortune: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    # Los PR de trabajo van a develop; los de publicación, de develop a main.
+    base_branches:
+      - develop
+      - main
+
+  path_filters:
+    - "!**/pnpm-lock.yaml"
+    - "!**/Cargo.lock"
+    - "!app/datos/mandos-sdl.txt"
+    - "!play/capturas/**"
+    - "!**/*.png"
+
+  path_instructions:
+    - path: "app/**/*.java"
+      instructions: |
+        App Android en Java (minSdk 26, targetSdk 36), compilada sin Gradle con app/build.sh.
+        - Reutiliza las clases existentes y evita duplicar lógica; responsabilidades separadas.
+        - Rendimiento: nada pesado en el hilo principal ni en el servicio de accesibilidad,
+          sin asignaciones en bucles de entrada del mando y sin sondeos activos (batería).
+        - Seguridad: el servicio de accesibilidad solo debe actuar sobre lo necesario; valida los
+          perfiles importados (QR, web, archivos) antes de usarlos; sin secretos en el código
+          (la clave publicable de Supabase es pública por diseño); intents y deep links
+          (gpmapper://) validados.
+    - path: "mapper/**/*.{c,h}"
+      instructions: |
+        gpmapper: mapeador nativo en C que se ejecuta como root (módulo Magisk) o vía Shizuku y
+        escribe eventos de entrada. Revisa con rigor: límites de búferes y de índices, enteros
+        con signo, lectura de perfiles no confiables, descriptores y recursos liberados, y que
+        no ejecute comandos de shell con datos externos. El núcleo de mapper/src/core es común
+        con el escritorio: cambios compatibles en ambos.
+    - path: "desktop/**/*.rs"
+      instructions: |
+        Escritorio (Tauri + Rust). Sin unwrap/expect fuera de los tests, sin bloquear el hilo
+        principal, permisos de Tauri mínimos y sin shell.
+    - path: "web/src/**/*.{ts,tsx}"
+      instructions: |
+        Web React + TypeScript estricto contra Supabase. Componentes reutilizables, sin any, sin
+        HTML sin escapar con datos de usuarios (perfiles de la comunidad) y sin claves privadas
+        en el frontend: solo la clave publicable.
+    - path: "supabase/**/*.sql"
+      instructions: |
+        Postgres de Supabase. Toda tabla nueva con RLS activado y políticas mínimas; funciones
+        SECURITY DEFINER con search_path fijo y comprobación de auth.uid(); límites de tamaño y de
+        filas; migraciones reversibles o con nota. Avisa si falta una prueba en supabase/tests.
+    - path: "supabase/functions/**"
+      instructions: "Edge functions: valida entradas, no registres secretos ni datos personales."
+    - path: "{app/build.sh,scripts/**,mapper/build.sh,build.sh}"
+      instructions: |
+        Scripts de compilación y firma: contraseñas y claves solo por entorno o entrada estándar,
+        nunca como argumentos de un proceso ni en archivos; set -euo pipefail y comillas.
+    - path: "**/*.md"
+      instructions: "Documentación en español. Sin datos personales (correos de testers, rutas de usuario)."
+    - path: ".github/workflows/**"
+      instructions: "Permisos mínimos, acciones fijadas por SHA, secretos solo en los tags v* y nada de secretos en registros."
+
+  tools:
+    eslint:
+      enabled: true
+    clippy:
+      enabled: true
+    cppcheck:
+      enabled: true
+    shellcheck:
+      enabled: true
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+    markdownlint:
+      enabled: true
+    yamllint:
+      enabled: true
+
+chat:
+  auto_reply: true
