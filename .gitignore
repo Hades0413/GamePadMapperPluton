@@ -12,6 +12,7 @@ keystore/
 password.txt
 local.properties
 signing.properties
+firma.local.mk
 
 # --- Herramientas de terceros copiadas localmente (~1 GB) -------------
 # adb/fastboot, zig, jdk, android-sdk: ver CONTEXTO.md (seccion Compilar)
