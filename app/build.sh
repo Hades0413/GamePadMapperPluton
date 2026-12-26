@@ -14,6 +14,9 @@
 # Clave de firma: se busca en $KEYSTORE_DIR, ../keystore o
 # ../../../gamepad-mapper-CLAVE-FIRMA-PRIVADA/keystore. Si no aparece, NO se crea una
 # nueva salvo con NEW_KEY=1 (una clave distinta impide actualizar la app instalada).
+# Contraseña: $KEYSTORE_PASSWORD (CI o scripts/firmar-keepassxc.sh) o, si no, password.txt
+# junto a la clave. Se entrega a keytool, apksigner y jarsigner por entorno, nunca como
+# argumento (los argumentos de un proceso los puede leer cualquiera con «ps»).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
@@ -121,16 +124,22 @@ if [ -z "$ks_dir" ]; then
         exit 1
     fi
     ks_dir="${KEYSTORE_DIR:-$root/keystore}"; mkdir -p "$ks_dir"
-    pw="$("$PY" -I -c 'import secrets; print(secrets.token_hex(16))')"
-    printf '%s' "$pw" > "$ks_dir/password.txt"; chmod 600 "$ks_dir/password.txt" 2>/dev/null || true
+    KEYSTORE_PASSWORD="$("$PY" -I -c 'import secrets; print(secrets.token_hex(16))')"
+    export KEYSTORE_PASSWORD
+    (umask 077; printf '%s' "$KEYSTORE_PASSWORD" > "$ks_dir/password.txt")
     run "$(tool "$jdk/bin/keytool")" -genkeypair -keystore "$ks_dir/gamepad-mapper.jks" -storetype PKCS12 \
-        -alias gamepadmapper -keyalg RSA -keysize 4096 -validity 10950 -storepass "$pw" -keypass "$pw" \
+        -alias gamepadmapper -keyalg RSA -keysize 4096 -validity 10950 \
+        -storepass:env KEYSTORE_PASSWORD -keypass:env KEYSTORE_PASSWORD \
         -dname 'CN=Gamepad Mapper, O=Personal'
     echo "  Clave creada en $ks_dir (guardala fuera de git)"
 fi
 echo "   clave: $ks_dir/gamepad-mapper.jks"
 ks="$ks_dir/gamepad-mapper.jks"
-pw="$(tr -d '\r\n' < "$ks_dir/password.txt")"
+if [ -z "${KEYSTORE_PASSWORD:-}" ]; then
+    [ -f "$ks_dir/password.txt" ] || { echo "Falta la contraseña de la clave: KEYSTORE_PASSWORD o $ks_dir/password.txt" >&2; exit 1; }
+    KEYSTORE_PASSWORD="$(tr -d '\r\n' < "$ks_dir/password.txt")"
+fi
+export KEYSTORE_PASSWORD
 mkdir -p "$root/dist"
 map_out="$root/dist/GamepadMapper-$version-mapping.txt"
 if [ -n "$mapping" ]; then
@@ -146,8 +155,8 @@ if [ "$mode" = apk ] || [ "$mode" = all ]; then
     run "$(tool "$bt/zipalign")" -p -f 4 "$build/unsigned.apk" "$build/aligned.apk"
     apk="$root/dist/GamepadMapper-$version.apk"
     apksigner="$(tool "$bt/apksigner")"
-    run "$apksigner" sign --ks "$ks" --ks-key-alias gamepadmapper --ks-pass "pass:$pw" \
-        --key-pass "pass:$pw" --out "$apk" "$build/aligned.apk"
+    run "$apksigner" sign --ks "$ks" --ks-key-alias gamepadmapper --ks-pass env:KEYSTORE_PASSWORD \
+        --key-pass env:KEYSTORE_PASSWORD --out "$apk" "$build/aligned.apk"
     run "$apksigner" verify "$apk"
     rm -f "$apk.idsig"
     echo "APK generado: $apk"
@@ -175,7 +184,7 @@ PY
     [ -z "$mapping" ] || meta=(--metadata-file="com.android.tools.build.obfuscation/proguard.map:$mapping")
     run "$java" -jar "$bundletool" build-bundle --modules="$build/base.zip" --output="$build/unsigned.aab" ${meta[@]+"${meta[@]}"}
     jarsigner="$(tool "$jdk/bin/jarsigner")"
-    run "$jarsigner" -keystore "$ks" -storepass "$pw" -keypass "$pw" -sigalg SHA256withRSA -digestalg SHA-256 \
+    run "$jarsigner" -keystore "$ks" -storepass:env KEYSTORE_PASSWORD -keypass:env KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 \
         -signedjar "$aab" "$build/unsigned.aab" gamepadmapper
     run "$jarsigner" -verify "$aab"
     echo "AAB generado (Google Play): $aab"

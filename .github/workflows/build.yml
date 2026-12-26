@@ -4,7 +4,7 @@
 # artefacto descargable de la ejecucion.
 # Secretos necesarios SOLO para firmar (Settings > Secrets and variables > Actions):
 #   KEYSTORE_BASE64    contenido de keystore/gamepad-mapper.jks en base64
-#   KEYSTORE_PASSWORD  contenido de keystore/password.txt
+#   KEYSTORE_PASSWORD  contraseña de la clave
 name: build
 
 on:
@@ -69,10 +69,12 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/keystore"
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/keystore/gamepad-mapper.jks"
-          printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore/password.txt"
           echo "KEYSTORE_DIR=$RUNNER_TEMP/keystore" >> "$GITHUB_ENV"
 
       - name: App (APK y AAB)
+        env:
+          # Solo en los tags v*: build.sh la lee del entorno (sin password.txt en el disco).
+          KEYSTORE_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.KEYSTORE_PASSWORD || '' }}
         run: |
           if [ -z "${KEYSTORE_DIR:-}" ]; then
             # Sin clave (push normal): firma temporal solo para comprobar que compila.

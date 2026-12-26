@@ -30,6 +30,10 @@ DEVICE = $(shell $(ADB) devices 2>/dev/null | awk 'NR>1 && $$2=="device"{print $
 # PREPARACION
 # =============================================================================
 
+# Rutas de firma propias (no se suben): ver firma.local.mk.example
+-include firma.local.mk
+export KEEPASSXC_DB KEEPASSXC_ENTRY KEEPASSXC_KEYFILE KEYSTORE_DIR
+
 setup: ## Descarga Zig, JDK 21, Android SDK 36 y bundletool en tools/ (segun tu sistema)
 	@./scripts/setup-tools.sh
 
@@ -105,6 +109,9 @@ apk: module ## APK firmado para instalar por USB -> dist/GamepadMapper-<version>
 
 aab: module ## App Bundle firmado para Google Play -> dist/GamepadMapper-<version>.aab
 	@./app/build.sh aab
+
+firmar: module ## Compila y firma con la contraseña de KeePassXC: make firmar [MODO=apk|aab|all]
+	@./scripts/firmar-keepassxc.sh $(or $(MODO),aab)
 
 build: test module touchfix ## Todo: pruebas + modulos + APK + AAB
 	@./app/build.sh all

@@ -1,0 +1,6 @@
+# Copia este archivo a firma.local.mk (no se sube a git) y ajusta las rutas.
+# Lo leen «make firmar», «make apk» y «make aab».
+KEEPASSXC_DB = $(HOME)/ruta/a/tu-base.kdbx
+# KEEPASSXC_ENTRY = GamePad Mapper - firma Android
+# KEEPASSXC_KEYFILE = $(HOME)/ruta/a/archivo-llave
+KEYSTORE_DIR = /ruta/a/gamepad-mapper-CLAVE-FIRMA-PRIVADA/keystore

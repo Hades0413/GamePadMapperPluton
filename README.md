@@ -334,11 +334,19 @@ muestra cómo se entiende cada línea).
 **Compilación automática (GitHub Actions, `.github/workflows/build.yml`):** cada push ejecuta las
 pruebas y compila. Al subir un tag `v*` firma el APK y lo publica en el Release; para eso hay que
 crear en *Settings › Secrets and variables › Actions* los secretos `KEYSTORE_BASE64`
-(`base64 -w0 keystore/gamepad-mapper.jks`) y `KEYSTORE_PASSWORD` (contenido de `password.txt`).
+(`base64 -w0 keystore/gamepad-mapper.jks`) y `KEYSTORE_PASSWORD` (la contraseña de la clave).
 
 `app/build.sh` busca la clave en `KEYSTORE_DIR`, `keystore/` o
 `../../gamepad-mapper-CLAVE-FIRMA-PRIVADA/keystore`; si no la encuentra se detiene
-(solo crea una nueva con `NEW_KEY=1`).
+(solo crea una nueva con `NEW_KEY=1`). La contraseña la toma de `KEYSTORE_PASSWORD` o, si no
+está, de `password.txt` junto a la clave, y la entrega a las herramientas de firma por entorno,
+nunca como argumento.
+
+**Firmar con KeePassXC (recomendado, sin `password.txt`):** guarda la contraseña en una entrada
+de KeePassXC (título `GamePad Mapper - firma Android`; adjunta también el `.jks` como copia),
+copia `firma.local.mk.example` a `firma.local.mk` (no se sube) con la ruta de tu `.kdbx` y la
+carpeta de la clave, y ejecuta `make firmar` (AAB) o `make firmar MODO=apk`. Pide la contraseña
+maestra una vez; la de la clave no se escribe en ningún archivo.
 
 ## Estructura
 
